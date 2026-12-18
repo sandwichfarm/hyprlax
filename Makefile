@@ -324,9 +324,11 @@ tests/test_gif_reload: tests/test_gif_reload.c src/core/render_core.c src/vendor
 tests/gif_probe: tests/gif_probe.c src/vendor/gifdec.c
 	$(CC) $(TEST_CFLAGS) -Wno-maybe-uninitialized -Isrc -Isrc/include $^ -o $@
 
-# Hyprland event parsing tests (link hyprland adapter and core compositor utils)
-tests/test_hyprland_events: tests/test_hyprland_events.c src/compositor/hyprland.c src/compositor/compositor.c src/core/log.c
-	$(CC) $(TEST_CFLAGS) -DUNIT_TEST -Isrc -Isrc/include $^ $(TEST_LIBS) -o $@
+# Hyprland IPC tests use private socket pairs in place of compositor connections.
+tests/test_hyprland_events: tests/test_hyprland_events.c src/compositor/hyprland.c \
+    src/compositor/compositor.c src/core/log.c
+	$(CC) $(TEST_CFLAGS) -DUNIT_TEST -ffunction-sections -fdata-sections $^ $(TEST_LIBS) \
+		-Wl,--gc-sections -Wl,--wrap=connect -o $@
 
 tests/test_niri_events: tests/test_niri_events.c src/compositor/niri.c src/compositor/compositor.c src/core/log.c
 	$(CC) $(TEST_CFLAGS) -DUNIT_TEST -Isrc -Isrc/include $^ $(TEST_LIBS) -o $@

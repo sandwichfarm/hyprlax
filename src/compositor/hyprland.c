@@ -118,8 +118,7 @@ static double get_current_time(void) {
 static bool detect_split_monitor_plugin(void) {
     char response[4096];
 
-    /* Query hyprctl plugins to check if split-monitor-workspaces is loaded */
-    if (hyprland_send_command("j/plugins", response, sizeof(response)) == HYPRLAX_SUCCESS) {
+    if (hyprland_send_command("j/plugin list", response, sizeof(response)) == HYPRLAX_SUCCESS) {
         /* Simple check for plugin name in JSON response */
         if (strstr(response, "split-monitor-workspaces") != NULL) {
             LOG_DEBUG("Detected split-monitor-workspaces plugin");
@@ -818,8 +817,8 @@ static int hyprland_send_command(const char *command, char *response,
         return HYPRLAX_ERROR_NO_DISPLAY;
     }
 
-    /* Send command null-terminated (Hyprland IPC expects NUL-terminated string) */
-    size_t clen = strlen(command) + 1; /* include NUL */
+    // Hyprland matches the entire request, including any trailing NUL.
+    size_t clen = strlen(command);
     const char *cptr = command;
     ssize_t wrote = 0;
     while ((size_t)wrote < clen) {

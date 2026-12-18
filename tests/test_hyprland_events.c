@@ -1,7 +1,7 @@
-// Hyprland event parsing tests to prevent regressions where
-// monitor focus (focusedmon) incorrectly triggers workspace animations.
+// Hyprland command socket and workspace event tests.
 
 #include <check.h>
+#include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
 #include <stdio.h>
@@ -10,12 +10,84 @@
 #include "include/compositor.h"
 #include "include/hyprlax_internal.h"
 
+bool hyprland_has_split_monitor_plugin(void);
+
 /* Test hooks provided by hyprland.c when compiled with -DUNIT_TEST */
 void hyprland_test_setup_fd(int event_fd, const char *monitor_name, int initial_workspace);
 void hyprland_test_set_reconnect_fd(int event_fd, int active_workspace);
 void hyprland_test_reset(void);
 
 static int pipe_fds[2] = { -1, -1 };
+
+// Queue replies before the synchronous calls so the real writer and reader can
+// run without a compositor, a server thread or timing assumptions.
+static int clients[3];
+static size_t queued, connected;
+
+static int queue_connection(const char *reply) {
+    int pair[2];
+    ck_assert_uint_lt(queued, sizeof(clients) / sizeof(clients[0]));
+    ck_assert_int_eq(socketpair(AF_UNIX, SOCK_STREAM, 0, pair), 0);
+    if (reply) {
+        ck_assert_int_eq(write(pair[1], reply, strlen(reply)), (ssize_t)strlen(reply));
+    }
+    clients[queued++] = pair[0];
+    return pair[1];
+}
+
+int __wrap_connect(int fd, const struct sockaddr *address, socklen_t length) {
+    (void)address;
+    (void)length;
+    ck_assert_uint_lt(connected, queued);
+    int client = clients[connected++];
+    ck_assert_int_eq(dup2(client, fd), fd);
+    close(client);
+    return 0;
+}
+
+static void assert_request(int peer, const char *expected) {
+    // The adapter closes each command socket. Read through EOF to catch extra
+    // bytes, including a trailing NUL that a string comparison would miss.
+    char request[64];
+    ssize_t size = recv(peer, request, sizeof(request), MSG_WAITALL);
+    close(peer);
+    ck_assert_int_eq(size, (ssize_t)strlen(expected));
+    ck_assert_mem_eq(request, expected, strlen(expected));
+}
+
+START_TEST(test_cursor_position_request)
+{
+    int peer = queue_connection("{\"x\": -120, \"y\": 340}");
+    ck_assert_int_eq(compositor_hyprland_ops.init(NULL), HYPRLAX_SUCCESS);
+    double x, y;
+    int rc = compositor_hyprland_ops.get_cursor_position(&x, &y);
+    assert_request(peer, "j/cursorpos");
+    ck_assert_int_eq(rc, HYPRLAX_SUCCESS);
+    ck_assert_double_eq(x, -120.0);
+    ck_assert_double_eq(y, 340.0);
+    compositor_hyprland_ops.destroy();
+}
+END_TEST
+
+START_TEST(test_startup_queries_plugins_and_workspace)
+{
+    ck_assert_int_eq(setenv("XDG_RUNTIME_DIR", "/unused", 1), 0);
+    ck_assert_int_eq(setenv("HYPRLAND_INSTANCE_SIGNATURE", "test", 1), 0);
+    int events = queue_connection(NULL);
+    int plugins = queue_connection("[{\"name\": \"split-monitor-workspaces\"}]");
+    int workspace = queue_connection("{\"id\": 7}");
+
+    ck_assert_int_eq(compositor_hyprland_ops.init(NULL), HYPRLAX_SUCCESS);
+    ck_assert_int_eq(compositor_hyprland_ops.connect_ipc(NULL), HYPRLAX_SUCCESS);
+    assert_request(plugins, "j/plugin list");
+    assert_request(workspace, "j/activeworkspace");
+    ck_assert(hyprland_has_split_monitor_plugin());
+    ck_assert_int_eq(compositor_hyprland_ops.get_current_workspace(), 7);
+    compositor_hyprland_ops.disconnect_ipc();
+    compositor_hyprland_ops.destroy();
+    close(events);
+}
+END_TEST
 
 static void setup(void) {
     if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK, 0, pipe_fds) != 0) {
@@ -282,6 +354,10 @@ Suite *hyprland_suite(void)
     tcase_add_test(tc, test_partial_workspace_event_waits_for_newline);
     tcase_add_test(tc, test_disconnect_reconnects_and_reconciles_workspace);
     suite_add_tcase(s, tc);
+    TCase *commands = tcase_create("Commands");
+    tcase_add_test(commands, test_cursor_position_request);
+    tcase_add_test(commands, test_startup_queries_plugins_and_workspace);
+    suite_add_tcase(s, commands);
     return s;
 }
 
