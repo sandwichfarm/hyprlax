@@ -73,6 +73,11 @@ Clamp maximum parallax offset:
 | `x` | integer | unlimited | Max X offset in pixels |
 | `y` | integer | unlimited | Max Y offset in pixels |
 
+For cursor input, each value also sets how far the wallpaper moves from the
+center to the edge of the screen before input weights and layer multipliers.
+An omitted axis uses 1% of the output width for X or height for Y. Set an
+axis to `0` to disable cursor movement along it.
+
 ## Cursor Input Settings
 
 ### [global.input.cursor]

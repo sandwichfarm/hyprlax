@@ -324,9 +324,11 @@ tests/test_gif_reload: tests/test_gif_reload.c src/core/render_core.c src/vendor
 tests/gif_probe: tests/gif_probe.c src/vendor/gifdec.c
 	$(CC) $(TEST_CFLAGS) -Wno-maybe-uninitialized -Isrc -Isrc/include $^ -o $@
 
-# Hyprland event parsing tests (link hyprland adapter and core compositor utils)
-tests/test_hyprland_events: tests/test_hyprland_events.c src/compositor/hyprland.c src/compositor/compositor.c src/core/log.c
-	$(CC) $(TEST_CFLAGS) -DUNIT_TEST -Isrc -Isrc/include $^ $(TEST_LIBS) -o $@
+# Hyprland IPC tests use private socket pairs in place of compositor connections.
+tests/test_hyprland_events: tests/test_hyprland_events.c src/compositor/hyprland.c \
+    src/compositor/compositor.c src/core/log.c
+	$(CC) $(TEST_CFLAGS) -DUNIT_TEST -Isrc -Isrc/include -ffunction-sections -fdata-sections \
+		$^ $(TEST_LIBS) -Wl,--gc-sections -Wl,--wrap=connect -o $@
 
 tests/test_niri_events: tests/test_niri_events.c src/compositor/niri.c src/compositor/compositor.c src/core/log.c
 	$(CC) $(TEST_CFLAGS) -DUNIT_TEST -Isrc -Isrc/include $^ $(TEST_LIBS) -o $@
@@ -353,19 +355,26 @@ tests/test_compositor_caps: tests/test_compositor_caps.c \
 tests/test_toml_config: tests/test_toml_config.c src/core/config_toml.c src/core/config.c src/core/log.c src/core/easing.c src/vendor/toml.c \
     src/core/input/input_manager.c src/core/input/providers.c src/core/input/modes/workspace.c \
     src/core/input/modes/cursor.c src/core/input/modes/window.c src/core/animation.c
-	$(CC) $(TEST_CFLAGS) -Isrc -Isrc/include $^ $(TEST_LIBS) -o $@
+	$(CC) $(TEST_CFLAGS) -Isrc -Isrc/include -ffunction-sections -fdata-sections \
+		$^ $(TEST_LIBS) -Wl,--gc-sections -o $@
 
 tests/test_runtime_properties: tests/test_runtime_properties.c tests/stubs_gfx.c \
     src/hyprlax_main.c src/core/log.c src/core/config.c src/core/layer.c \
     src/core/monitor.c src/core/event_loop.c src/core/resource_monitor.c src/core/time_utils.c \
     src/core/input/input_manager.c src/core/input/providers.c \
     src/core/input/modes/workspace.c src/core/input/modes/cursor.c src/core/input/modes/window.c \
-    src/core/animation.c src/core/easing.c src/vendor/toml.c src/core/config_toml.c
-	$(CC) $(TEST_CFLAGS) -Isrc -Isrc/include $^ $(TEST_LIBS) $(PKG_LIBS) -o $@
+    src/core/animation.c src/core/easing.c src/vendor/toml.c src/core/config_toml.c $(PROTOCOL_HDRS)
+	$(CC) $(TEST_CFLAGS) -Isrc -Isrc/include -ffunction-sections -fdata-sections \
+		$(filter %.c,$^) $(TEST_LIBS) $(PKG_LIBS) -Wl,--gc-sections -o $@
 
 tests/test_input_manager: tests/test_input_manager.c \
     src/core/input/input_manager.c src/core/log.c
 	$(CC) $(TEST_CFLAGS) -Isrc -Isrc/include $^ $(TEST_LIBS) -o $@
+
+tests/test_cursor: tests/test_cursor.c src/core/cursor.c src/core/config.c src/core/monitor.c \
+    src/core/animation.c src/core/easing.c src/core/time_utils.c src/core/log.c $(PROTOCOL_HDRS)
+	$(CC) $(TEST_CFLAGS) -Isrc -Isrc/include -ffunction-sections -fdata-sections \
+		$(filter %.c,$^) $(TEST_LIBS) -Wl,--gc-sections -o $@
 
 tests/test_texture_atlas: tests/test_texture_atlas.c \
     src/renderer/texture_atlas.c

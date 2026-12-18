@@ -1,6 +1,7 @@
 #include <stdlib.h>
 
 #include "include/hyprlax.h"
+#include "include/defaults.h"
 #include "core/input/input_provider.h"
 #include "core/monitor.h"
 #include "include/log.h"
@@ -43,11 +44,27 @@ static int cursor_stop(void *state) {
     return HYPRLAX_SUCCESS;
 }
 
+input_sample_t hyprlax_cursor_sample(const hyprlax_context_t *ctx,
+                                     const monitor_instance_t *monitor) {
+    // The default blend clamp is effectively unlimited. Derive cursor travel
+    // from the output size unless an axis has an explicit pixel range.
+    const config_t *cfg = &ctx->config;
+    const float fraction = HYPRLAX_DEFAULT_SHIFT_PERCENT / 100.0f;
+    int width = monitor ? monitor->width : HYPRLAX_DEFAULT_MON_WIDTH;
+    int height = monitor ? monitor->height : HYPRLAX_DEFAULT_MON_HEIGHT;
+    float range_x = cfg->parallax_max_offset_x_set ? cfg->parallax_max_offset_x : width * fraction;
+    float range_y = cfg->parallax_max_offset_y_set ? cfg->parallax_max_offset_y : height * fraction;
+    return (input_sample_t){
+        .x = ctx->cursor_eased_x * range_x,
+        .y = ctx->cursor_eased_y * range_y,
+        .valid = true,
+    };
+}
+
 static bool cursor_tick(void *state,
                         const monitor_instance_t *monitor,
                         double now,
                         input_sample_t *out) {
-    (void)monitor;
     (void)now;
     if (!state || !out) {
         return false;
@@ -66,12 +83,7 @@ static bool cursor_tick(void *state,
         return false;
     }
 
-    float px_x = ctx->cursor_eased_x * ctx->config.parallax_max_offset_x;
-    float px_y = ctx->cursor_eased_y * ctx->config.parallax_max_offset_y;
-
-    out->x = px_x;
-    out->y = px_y;
-    out->valid = true;
+    *out = hyprlax_cursor_sample(ctx, monitor);
     return true;
 }
 

@@ -162,6 +162,8 @@ int hyprlax_reload_config(hyprlax_context_t *ctx);
 
 /* Cursor input processing */
 bool hyprlax_cursor_tick(hyprlax_context_t *ctx);
+input_sample_t hyprlax_cursor_sample(const hyprlax_context_t *ctx,
+                                     const monitor_instance_t *monitor);
 
 /* Event loop helpers */
 int create_timerfd_monotonic(void);

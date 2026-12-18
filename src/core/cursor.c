@@ -58,20 +58,26 @@ bool hyprlax_cursor_tick(hyprlax_context_t *ctx) {
     }
     if (!got_pos) return false;
 
-    int mon_x = 0, mon_y = 0, mon_w = HYPRLAX_DEFAULT_MON_WIDTH, mon_h = HYPRLAX_DEFAULT_MON_HEIGHT;
+    int mon_x = 0, mon_y = 0;
+    int mon_w = HYPRLAX_DEFAULT_MON_WIDTH, mon_h = HYPRLAX_DEFAULT_MON_HEIGHT;
     if (ctx->monitors && ctx->monitors->head) {
-        monitor_instance_t *m = ctx->monitors->head;
-        monitor_instance_t *found = NULL;
-        while (m) {
-            if (x >= m->global_x && x < (m->global_x + m->width) &&
-                y >= m->global_y && y < (m->global_y + m->height)) {
-                found = m; break;
-            }
-            m = m->next;
-        }
-        if (!found) found = ctx->monitors->primary ? ctx->monitors->primary : ctx->monitors->head;
-        if (found) {
-            mon_x = found->global_x; mon_y = found->global_y; mon_w = found->width; mon_h = found->height;
+        const monitor_instance_t *fallback = ctx->monitors->primary;
+        if (!fallback) fallback = ctx->monitors->head;
+        for (const monitor_instance_t *m = ctx->monitors->head; m; m = m->next) {
+            // Both cursor sources report logical positions. Match the surface
+            // dimensions used by Wayland for output selection and centering.
+            double scale = monitor_get_effective_scale(m);
+            if (scale <= 0.0) scale = 1.0;
+            int width = (int)lround(m->width / scale);
+            int height = (int)lround(m->height / scale);
+            bool inside = x >= m->global_x && x < m->global_x + width &&
+                          y >= m->global_y && y < m->global_y + height;
+            if (!inside && m != fallback) continue;
+            mon_x = m->global_x;
+            mon_y = m->global_y;
+            mon_w = width;
+            mon_h = height;
+            if (inside) break;
         }
     }
 
@@ -130,6 +136,12 @@ bool hyprlax_cursor_tick(hyprlax_context_t *ctx) {
                 animation_start(&ctx->cursor_anim_y, ey, ctx->cursor_norm_y,
                                 duration_ms, ctx->config.cursor_easing);
             }
+        }
+
+        // A stationary pointer can still have frames left to draw.
+        if (!ctx->screen_locked && (animation_is_active(&ctx->cursor_anim_x) ||
+                                    animation_is_active(&ctx->cursor_anim_y))) {
+            return true;
         }
     }
 
