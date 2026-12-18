@@ -52,6 +52,34 @@ START_TEST(test_runtime_set_get)
 }
 END_TEST
 
+START_TEST(test_cursor_travel_defaults_and_per_axis_overrides)
+{
+    hyprlax_context_t *ctx = hyprlax_create();
+    ck_assert_ptr_nonnull(ctx);
+    ck_assert_int_eq(hyprlax_runtime_set_property(ctx, "parallax.input", "cursor"), 0);
+    ctx->cursor_eased_x = 0.75f;
+    ctx->cursor_eased_y = -0.5f;
+
+    monitor_instance_t monitor = { .width = 1280, .height = 720 };
+    float x, y;
+    ck_assert(input_manager_tick(&ctx->input, &monitor, 0, &x, &y));
+    ck_assert_float_eq_tol(x, 9.6f, 0.001f);
+    ck_assert_float_eq_tol(y, -3.6f, 0.001f);
+
+    // Disabling one axis leaves the other relative to the output size.
+    ck_assert_int_eq(hyprlax_runtime_set_property(ctx, "parallax.max_offset_px.x", "0"), 0);
+    monitor.height = 1440;
+    ck_assert(input_manager_tick(&ctx->input, &monitor, 1, &x, &y));
+    ck_assert_float_eq(x, 0.0f);
+    ck_assert_float_eq_tol(y, -7.2f, 0.001f);
+
+    ck_assert_int_eq(hyprlax_runtime_set_property(ctx, "parallax.max_offset_px.y", "80"), 0);
+    ck_assert(input_manager_tick(&ctx->input, &monitor, 2, &x, &y));
+    ck_assert_float_eq(y, -40.0f);
+    hyprlax_destroy(ctx);
+}
+END_TEST
+
 /* layer.<id>.path must go through the layer loader once the renderer is up so
  * animated GIF layers rebuild all frame textures instead of swapping one. */
 START_TEST(test_runtime_layer_path_uses_layer_loader)
@@ -97,6 +125,7 @@ Suite *runtime_suite(void) {
     Suite *s = suite_create("RuntimeProps");
     TCase *tc = tcase_create("Core");
     tcase_add_test(tc, test_runtime_set_get);
+    tcase_add_test(tc, test_cursor_travel_defaults_and_per_axis_overrides);
     tcase_add_test(tc, test_runtime_layer_path_uses_layer_loader);
     suite_add_tcase(s, tc);
     return s;

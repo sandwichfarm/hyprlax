@@ -52,7 +52,16 @@ static char* resolve_relative_path(const char *config_path, const char *rel)
 
 static void parse_global_table(toml_table_t *global, config_t *cfg)
 {
-    if (!global || !cfg) return;
+    // Recompute both ranges on reload so removing a key restores automatic travel.
+    toml_table_t *parallax = global ? toml_table_in(global, "parallax") : NULL;
+    toml_table_t *maxoff = parallax ? toml_table_in(parallax, "max_offset_px") : NULL;
+    double x = HYPRLAX_DEFAULT_MAX_OFFSET_PX;
+    double y = HYPRLAX_DEFAULT_MAX_OFFSET_PX;
+    cfg->parallax_max_offset_x_set = toml_get_number_in(maxoff, "x", &x);
+    cfg->parallax_max_offset_y_set = toml_get_number_in(maxoff, "y", &y);
+    cfg->parallax_max_offset_x = (float)x;
+    cfg->parallax_max_offset_y = (float)y;
+    if (!global) return;
 
     toml_datum_t d;
 
@@ -104,7 +113,6 @@ static void parse_global_table(toml_table_t *global, config_t *cfg)
     if (d.ok) cfg->idle_poll_rate = (float)d.u.d;
 
     /* Parallax: [global.parallax] */
-    toml_table_t *parallax = toml_table_in(global, "parallax");
     if (parallax) {
         input_source_selection_t selection;
         input_source_selection_init(&selection);
@@ -194,14 +202,6 @@ static void parse_global_table(toml_table_t *global, config_t *cfg)
 
         if (input_source_selection_modified(&selection)) {
             input_source_selection_commit(&selection, cfg);
-        }
-
-        toml_table_t *maxoff = toml_table_in(parallax, "max_offset_px");
-        if (maxoff) {
-            d = toml_double_in(maxoff, "x");
-            if (d.ok) cfg->parallax_max_offset_x = (float)d.u.d;
-            d = toml_double_in(maxoff, "y");
-            if (d.ok) cfg->parallax_max_offset_y = (float)d.u.d;
         }
     }
 
@@ -303,10 +303,7 @@ int config_load_toml(config_t *cfg, const char *path)
         return HYPRLAX_ERROR_LOAD_FAILED;
     }
 
-    toml_table_t *global = toml_table_in(doc, "global");
-    if (global) {
-        parse_global_table(global, cfg);
-    }
+    parse_global_table(toml_table_in(doc, "global"), cfg);
 
     toml_free(doc);
     return HYPRLAX_SUCCESS;

@@ -160,9 +160,7 @@ static void hyprlax_render_monitor(hyprlax_context_t *ctx, monitor_instance_t *m
             input_sample_t cursor_sample;
             bool have_cursor_sample = input_manager_last_source(&ctx->input, monitor, INPUT_CURSOR, &cursor_sample);
             if (!have_cursor_sample || !cursor_sample.valid) {
-                cursor_sample.x = ctx->cursor_eased_x * ctx->config.parallax_max_offset_x;
-                cursor_sample.y = ctx->cursor_eased_y * ctx->config.parallax_max_offset_y;
-                cursor_sample.valid = true;
+                cursor_sample = hyprlax_cursor_sample(ctx, monitor);
             }
             cursor_x_px = cursor_sample.x * layer->shift_multiplier_x;
             cursor_y_px = cursor_sample.y * layer->shift_multiplier_y;

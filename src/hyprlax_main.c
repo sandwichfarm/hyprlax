@@ -1684,10 +1684,14 @@ int hyprlax_runtime_set_property(hyprlax_context_t *ctx, const char *property, c
         ctx->config.invert_window_y = parse_bool(value); return 0;
     }
     if (strcmp(property, "parallax.max_offset_px.x") == 0) {
-        ctx->config.parallax_max_offset_x = atof(value); return 0;
+        ctx->config.parallax_max_offset_x = atof(value);
+        ctx->config.parallax_max_offset_x_set = true;
+        return 0;
     }
     if (strcmp(property, "parallax.max_offset_px.y") == 0) {
-        ctx->config.parallax_max_offset_y = atof(value); return 0;
+        ctx->config.parallax_max_offset_y = atof(value);
+        ctx->config.parallax_max_offset_y_set = true;
+        return 0;
     }
     if (strcmp(property, "input.cursor.sensitivity_x") == 0) {
         ctx->config.cursor_sensitivity_x = atof(value); return 0;

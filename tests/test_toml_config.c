@@ -5,6 +5,7 @@
 #include <string.h>
 #include "include/config_toml.h"
 #include "include/core.h"
+#include "include/defaults.h"
 #include <unistd.h>
 
 static const char *toml_text =
@@ -69,6 +70,8 @@ START_TEST(test_parse_parallax_globals)
     ck_assert(cfg.invert_cursor_x == false);
     ck_assert(cfg.invert_cursor_y == true);
 
+    ck_assert(cfg.parallax_max_offset_x_set);
+    ck_assert(cfg.parallax_max_offset_y_set);
     ck_assert_float_eq_tol(cfg.parallax_max_offset_x, 300.0f, 0.0001);
     ck_assert_float_eq_tol(cfg.parallax_max_offset_y, 180.0f, 0.0001);
 
@@ -76,6 +79,17 @@ START_TEST(test_parse_parallax_globals)
     ck_assert_float_eq_tol(cfg.cursor_sensitivity_y, 0.8f, 0.0001);
     ck_assert_float_eq_tol(cfg.cursor_deadzone_px, 5.0f, 0.0001);
     ck_assert_float_eq_tol(cfg.cursor_ema_alpha, 0.2f, 0.0001);
+
+    // Replacing a config can remove one range while explicitly disabling the other.
+    f = fopen(path, "w");
+    ck_assert_ptr_nonnull(f);
+    fputs("[global.parallax.max_offset_px]\ny = 0\n", f);
+    ck_assert_int_eq(fclose(f), 0);
+    ck_assert_int_eq(config_load_toml(&cfg, path), HYPRLAX_SUCCESS);
+    ck_assert(!cfg.parallax_max_offset_x_set);
+    ck_assert_float_eq(cfg.parallax_max_offset_x, HYPRLAX_DEFAULT_MAX_OFFSET_PX);
+    ck_assert(cfg.parallax_max_offset_y_set);
+    ck_assert_float_eq(cfg.parallax_max_offset_y, 0);
 
     unlink(path);
 }

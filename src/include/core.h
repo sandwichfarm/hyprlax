@@ -159,6 +159,8 @@ typedef struct {
     bool invert_window_y;
     float parallax_max_offset_x;      /* pixel clamp after blend */
     float parallax_max_offset_y;
+    bool parallax_max_offset_x_set;   /* explicit limits also set cursor travel */
+    bool parallax_max_offset_y_set;
 
     /* Render overflow defaults and margins */
     int render_overflow_mode;     /* default overflow mode for layers */
