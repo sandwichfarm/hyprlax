@@ -131,6 +131,12 @@ bool hyprlax_cursor_tick(hyprlax_context_t *ctx) {
                                 duration_ms, ctx->config.cursor_easing);
             }
         }
+
+        // A stationary pointer can still have frames left to draw.
+        if (!ctx->screen_locked && (animation_is_active(&ctx->cursor_anim_x) ||
+                                    animation_is_active(&ctx->cursor_anim_y))) {
+            return true;
+        }
     }
 
     float dxn = fabsf(ctx->cursor_norm_x - prev_x);

@@ -369,6 +369,10 @@ tests/test_input_manager: tests/test_input_manager.c \
     src/core/input/input_manager.c src/core/log.c
 	$(CC) $(TEST_CFLAGS) -Isrc -Isrc/include $^ $(TEST_LIBS) -o $@
 
+tests/test_cursor: tests/test_cursor.c src/core/cursor.c src/core/config.c \
+    src/core/animation.c src/core/easing.c src/core/time_utils.c src/core/log.c
+	$(CC) $(TEST_CFLAGS) $^ $(TEST_LIBS) -o $@
+
 tests/test_texture_atlas: tests/test_texture_atlas.c \
     src/renderer/texture_atlas.c
 	$(CC) $(TEST_CFLAGS) -Isrc -Isrc/include $^ $(TEST_LIBS) -o $@
