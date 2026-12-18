@@ -327,8 +327,8 @@ tests/gif_probe: tests/gif_probe.c src/vendor/gifdec.c
 # Hyprland IPC tests use private socket pairs in place of compositor connections.
 tests/test_hyprland_events: tests/test_hyprland_events.c src/compositor/hyprland.c \
     src/compositor/compositor.c src/core/log.c
-	$(CC) $(TEST_CFLAGS) -DUNIT_TEST -ffunction-sections -fdata-sections $^ $(TEST_LIBS) \
-		-Wl,--gc-sections -Wl,--wrap=connect -o $@
+	$(CC) $(TEST_CFLAGS) -DUNIT_TEST -Isrc -Isrc/include -ffunction-sections -fdata-sections \
+		$^ $(TEST_LIBS) -Wl,--gc-sections -Wl,--wrap=connect -o $@
 
 tests/test_niri_events: tests/test_niri_events.c src/compositor/niri.c src/compositor/compositor.c src/core/log.c
 	$(CC) $(TEST_CFLAGS) -DUNIT_TEST -Isrc -Isrc/include $^ $(TEST_LIBS) -o $@
@@ -369,9 +369,10 @@ tests/test_input_manager: tests/test_input_manager.c \
     src/core/input/input_manager.c src/core/log.c
 	$(CC) $(TEST_CFLAGS) -Isrc -Isrc/include $^ $(TEST_LIBS) -o $@
 
-tests/test_cursor: tests/test_cursor.c src/core/cursor.c src/core/config.c \
-    src/core/animation.c src/core/easing.c src/core/time_utils.c src/core/log.c
-	$(CC) $(TEST_CFLAGS) $^ $(TEST_LIBS) -o $@
+tests/test_cursor: tests/test_cursor.c src/core/cursor.c src/core/config.c src/core/monitor.c \
+    src/core/animation.c src/core/easing.c src/core/time_utils.c src/core/log.c $(PROTOCOL_HDRS)
+	$(CC) $(TEST_CFLAGS) -Isrc -Isrc/include -ffunction-sections -fdata-sections \
+		$(filter %.c,$^) $(TEST_LIBS) -Wl,--gc-sections -o $@
 
 tests/test_texture_atlas: tests/test_texture_atlas.c \
     src/renderer/texture_atlas.c
